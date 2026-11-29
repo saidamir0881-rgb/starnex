@@ -1,2 +1,2 @@
-import {NextResponse} from "next/server";import {hasHamyonCredentials,isHamyonConfigured} from "@/lib/services/hamyon";
-export async function GET(){return NextResponse.json({paymentProvider:isHamyonConfigured()?"hamyon":"setup_required",hamyonCredentialsPresent:hasHamyonCredentials()})}
+import {NextResponse} from "next/server";import {payStars} from "@/lib/providers/paystars/service";
+export async function GET(){return NextResponse.json({paystarsConfigured:payStars.configured},{headers:{"Cache-Control":"no-store"}})}

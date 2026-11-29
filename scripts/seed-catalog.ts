@@ -1,3 +1,16 @@
-import dotenv from "dotenv";dotenv.config({path:".env.local"});dotenv.config();
-import {connectDB} from "../src/lib/db";import {Pricing} from "../src/models";
-async function main(){await connectDB();const stars=[50,75,100,150,250,350,500,750,1000,2500,5000,10000].map(n=>({productType:"stars",packageValue:n,price:n*200,isActive:true}));for(const item of stars)await Pricing.updateOne({productType:item.productType,packageValue:item.packageValue},{$set:item},{upsert:true});await Pricing.updateMany({productType:"premium"},{$set:{isActive:false}});console.log("Stars narxlari har biri 200 so‘mdan yangilandi; Premium paketlari o‘chirildi.");process.exit(0)}main().catch(e=>{console.error(e instanceof Error?e.message:"Catalog seed xatosi");process.exit(1)});
+import { connectDB } from "../src/lib/db";
+import { Pricing } from "../src/models";
+
+async function main() {
+  await connectDB();
+  const packages = [
+    ...[50, 75, 100, 150, 250, 350, 500, 750, 1000, 2500, 5000, 10000].map(packageValue => ({ productType: "stars", packageValue, isActive: true })),
+    ...[3, 6, 12].map(packageValue => ({ productType: "premium", packageValue, isActive: true })),
+  ];
+  for (const product of packages) await Pricing.updateOne({ productType: product.productType, packageValue: product.packageValue }, { $set: product, $unset: { price: 1, cost: 1 } }, { upsert: true });
+  await Pricing.updateMany({ productType: "premium", packageValue: { $nin: [3, 6, 12] } }, { $set: { isActive: false }, $unset: { price: 1, cost: 1 } });
+  console.log("Stars va Premium paketlari saqlandi. Narxlar faqat PayStars quote orqali olinadi.");
+  process.exit(0);
+}
+
+main().catch(error => { console.error(error instanceof Error ? error.message : "Catalog migration failed"); process.exit(1); });

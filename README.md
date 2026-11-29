@@ -1,36 +1,63 @@
 # STARNEX
 
-Telegram Stars va Premium uchun o‘zbek tilidagi mini-do‘kon. Katalog, Stars, Premium, balans va buyurtmalar alohida qulay bo‘limlarda. Mijoz akkaunt ochmaydi: sayt anonim sessiyani avtomatik yaratadi.
+STARNEX is a Next.js 15, TypeScript and MongoDB web shop for Telegram Stars and Telegram Premium. PayStars is the source of truth for USD pricing, provider balance and delivery status. The app stores only user-owned purchase records, short-lived recipient confirmations and provider order IDs; it never deducts the local UZS wallet for PayStars purchases.
 
-## Ishga tushirish
+## Requirements
+
+- Node.js 22 or newer
+- MongoDB Atlas or a MongoDB replica set (transactions are used when confirming purchases)
+- A PayStars API key created in the PayStars dashboard
+
+## Local setup
 
 ```powershell
-npm install
+npm ci
 Copy-Item .env.example .env.local
 ```
 
-`.env.local` faylida `MONGODB_URI`, kamida 32 belgili `AUTH_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` va `HAMYON_SHOP_ID` / `HAMYON_SHOP_KEY` qiymatlarini sozlang. HamyonAPI karta raqami va noyob to‘lov summasini har bir so‘rovda qaytaradi. MongoDB Atlas’da database user va IP access ruxsatini kiriting. So‘ng:
+Set `MONGODB_URI`, `AUTH_SECRET` (at least 32 characters), `APP_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `PAYSTARS_API_KEY` in `.env.local`. Never paste the PayStars key into source code, browser config, logs, or Git. For Vercel, add the same `PAYSTARS_API_KEY` under Project → Settings → Environment Variables for Production and redeploy.
+
+Run the migration once against the intended database. It removes local catalog prices, creates Stars and Premium package rows, marks legacy UZS order currency, and creates the purchase draft indexes:
 
 ```powershell
-npm run seed:catalog
+npm run migrate:paystars
 npm run seed:admin
 npm run dev
 ```
 
-Do‘kon: `http://localhost:3000`. Admin elektron pochtasi va paroli `.env.local`dan olinadi; admin kirish oynasi do‘kon sahifasining o‘zida.
+The migration needs the MongoDB user's write permission and an Atlas network allowlist entry for the machine running it. Do not run it against production until `MONGODB_URI` points to the intended production cluster. `/api/health` reports database readiness without exposing connection details.
 
-## To‘lov va buyurtmalar
+## Purchase flow
 
-- Stars paketlari so‘mda belgilanadi. Premium 3, 6 va 12 oylik tariflari admin narx kiritmaguncha xaridga ochilmaydi.
-- Server `POST /payment/create` so‘rovi bilan noyob summali to‘lov ochadi; API qaytargan karta va summani mijozga ko‘rsatadi. Hamyon to‘lov muddati 5 daqiqa. Chek yuborish bosqichi yo‘q.
-- Hamyon `complete_url`da `paid` yuborganda server `md5(shop_id + payment_id + amount + shop_key)` imzosini tekshiradi, tranzaksiyani idempotent qayta ishlaydi va balansni bir marta oshiradi. `cancel` balansni oshirmaydi. Callback manzillari production domenida ochiq bo‘lishi shart.
-- Callback kechiksa, faol sahifa so‘nggi to‘lov holatini HamyonAPI’dan davriy tekshiradi; faqat mos shop, order, payment ID va summa tasdiqlansa balans yangilanadi.
-- Buyurtma narxi serverdan olinadi. Balans yetarli bo‘lsa, server yechadi va tranzaksiya tarixini yozadi. Admin buyurtmani boshqaradi; tashqi yetkazib berish API ulanmagan.
-- Buyurtma, balans va tranzaksiya tarixi alohida bo‘limlarda. Balansni client tomondan o‘zgartirib bo‘lmaydi.
+1. The user chooses a Stars amount or Premium duration (3, 6 or 12 months) and enters a Telegram username.
+2. The server normalizes the username, checks the user with PayStars, validates the returned profile and gets a fresh USD quote. It stores the verification token encrypted at rest in a user-owned, expiring MongoDB draft. The token is never returned to the browser.
+3. The shop shows the recipient photo (only HTTPS `telesco.pe` image hosts), nickname, username, Premium state, and USD quote. No provider order exists until the user explicitly confirms.
+4. On confirmation the server refreshes quote/token validity, atomically creates one local provider-order mirror and marks the draft consumed. It then sends `currency: "USD"`, `max_usd` and a UUID `Idempotency-Key` to PayStars. Network retries reuse the saved payload and key.
+5. Order status and history are synchronized from PayStars `/order/{order_id}` and `/orders`. User ownership is checked before every lookup; admin tools cannot mark a PayStars order complete.
 
-Hamyon do‘koni sozlamalarida production domeningiz uchun quyidagi callback manzillarini kiriting: `https://SIZNING-DOMEN/api/payments/hamyon/prepare` va `https://SIZNING-DOMEN/api/payments/hamyon/complete`. `APP_URL` production muhitida ochiq HTTPS domen bo‘lishi kerak; `localhost` callback’lariga Hamyon serveri yeta olmaydi. `shop_key` faqat serverdagi `.env.local` faylida qolsin, brauzerga chiqarmang. Kalit skrinshotda ko‘ringani sababli, ommaviy ishga tushirishdan oldin Hamyon botda yangilab, `.env.local`ga yangi kalitni kiriting.
+The wallet screen reads `/usd/wallet` on the server and displays only enabled deposit networks returned by PayStars. This version does not accept or infer deposits from screenshots or client-submitted transaction claims.
 
-## Tekshiruvlar
+## Internal API
+
+- `GET /api/paystars/wallet` — authenticated PayStars USD balance and deposit details.
+- `POST /api/orders/prepare` — authenticated recipient validation plus fresh quote; creates a confirmation draft.
+- `POST /api/orders/confirm` — consumes the owner-bound draft and submits the order.
+- `GET /api/orders` — provider order history joined to the current user's records.
+- `GET /api/orders/{localOrderId}` — owner-checked PayStars polling and reconciliation.
+- `GET /api/health` — MongoDB readiness.
+
+The PayStars client is isolated in `src/lib/providers/paystars`. It pins the HTTPS base URL, reads its API key only from `PAYSTARS_API_KEY`, has an 8-second timeout, schema-validates JSON, uses bounded retries with jitter for transient errors, respects `Retry-After`, and emits structured logs without tokens, keys, usernames, or headers.
+
+## Docker
+
+```powershell
+docker build -t starnex .
+docker run --rm -p 3000:3000 --env-file .env.local starnex
+```
+
+The image uses Next.js standalone output, runs as an unprivileged user and has a health check against `/api/health`. Store secrets in the deployment platform's secret manager rather than baking them into the image.
+
+## Verification
 
 ```powershell
 npm run typecheck
@@ -39,4 +66,9 @@ npm test
 npm run build
 ```
 
-MongoDB Atlas tranzaksiyalari replica set talab qiladi. `MONGODB_URI` maxfiy qiymat; uni git’ga qo‘shmang. Lokal sirlar `.env.local` faylida saqlanadi.
+## Operational notes
+
+- PayStars wallet shortage is reported as a need to top up with USDT; STARNEX does not mark deposits paid itself.
+- Provider `pending` and `processing` remain open. Only PayStars `completed` and `failed` become terminal local states.
+- If a request times out after PayStars may have accepted it, the order stays pending and reuses its original idempotency key on retry/poll. Never create a replacement order based only on a timeout.
+- Use a distinct API key for each environment. Rotate/revoke a key in PayStars if it is ever exposed.

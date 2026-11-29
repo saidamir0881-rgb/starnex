@@ -1,3 +1,31 @@
-import { NextResponse } from "next/server";import { requireUser } from "@/lib/auth";import { connectDB } from "@/lib/db";import { Order } from "@/models";import { orderSchema } from "@/lib/validation";import { createOrder } from "@/lib/services/orders";
-export async function GET(){try{const user=await requireUser();await connectDB();return NextResponse.json({orders:await Order.find({userId:user._id}).sort({createdAt:-1}).lean<any>()})}catch{return NextResponse.json({error:"Ruxsat yo‘q"},{status:401})}}
-export async function POST(req:Request){try{const user=await requireUser();const parsed=orderSchema.safeParse(await req.json());if(!parsed.success)return NextResponse.json({error:parsed.error.issues[0]?.message||"Ma’lumotlar noto‘g‘ri"},{status:400});const order=await createOrder(String(user._id),parsed.data);return NextResponse.json({order},{status:201})}catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Buyurtma yaratilmadi"},{status:400})}}
+import { NextResponse } from "next/server";
+import { requireUser } from "@/lib/auth";
+import { connectDB } from "@/lib/db";
+import { payStars } from "@/lib/providers/paystars/service";
+import { Order } from "@/models";
+import { providerErrorResponse, updateFromProvider } from "@/lib/services/paystars-orders";
+
+export async function GET() {
+  let user;
+  try { user = await requireUser(); } catch { return NextResponse.json({ error: "Kirish kerak.", code: "unauthorized" }, { status: 401 }); }
+  try {
+    await connectDB();
+    const [providerOrders, localOrders] = await Promise.all([
+      payStars.getOrders(),
+      Order.find({ userId: user._id }).sort({ createdAt: -1 }).limit(50).lean<any[]>(),
+    ]);
+    const byId = new Map(providerOrders.map(order => [String(order.order_id), order]));
+    const reconciled = await Promise.all(localOrders.map(async order => {
+      const remote = order.providerOrderId ? byId.get(String(order.providerOrderId)) : undefined;
+      return remote && order.provider === "paystars" ? updateFromProvider(order, remote) : order;
+    }));
+    return NextResponse.json({ orders: reconciled }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    const safe = providerErrorResponse(error);
+    return NextResponse.json(safe.body, { status: safe.status, headers: { "Cache-Control": "no-store" } });
+  }
+}
+
+export async function POST() {
+  return NextResponse.json({ error: "Buyurtma tasdiqlash oynasi orqali yuborilishi kerak.", code: "confirmation_required" }, { status: 410 });
+}
