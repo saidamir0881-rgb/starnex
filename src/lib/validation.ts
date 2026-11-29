@@ -2,7 +2,7 @@ import { z } from "zod";
 export const usernameSchema = z.string().trim().regex(/^@?[A-Za-z0-9_]{5,32}$/, "Telegram username noto‘g‘ri").transform(v => v.replace(/^@/, ""));
 export const registerSchema = z.object({ name: z.string().trim().min(2).max(80), username: usernameSchema, email: z.email().transform(v => v.toLowerCase()), phone: z.string().trim().max(30).optional().or(z.literal("")), password: z.string().min(8, "Parol kamida 8 ta belgidan iborat bo‘lsin").max(72) });
 export const loginSchema = z.object({ email: z.email().transform(v => v.toLowerCase()), password: z.string().min(1) });
-export const orderSchema = z.object({ productType: z.enum(["stars", "premium"]), packageValue: z.number().int().positive(), telegramUsername: usernameSchema, idempotencyKey: z.string().min(12).max(100) });
+export const orderSchema = z.object({ productType: z.literal("stars"), packageValue: z.number().int().positive(), telegramUsername: usernameSchema, idempotencyKey: z.string().min(12).max(100) });
 export const paymentSchema = z.object({ amount: z.number().int().min(1000).max(10000000) });
 export const paymentReceiptSchema = z.object({ receiptReference: z.string().trim().min(4).max(120), receiptNote: z.string().trim().max(500).optional().default("") });
 export const adminPaymentSchema = z.object({ action: z.enum(["approve", "reject"]) });

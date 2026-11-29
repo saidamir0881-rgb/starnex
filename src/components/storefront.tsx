@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, BadgeCheck, Clock3, Copy, Gem, House, LoaderCircle, PackageCheck, ShieldCheck, Sparkles, Star, Wallet, X } from "lucide-react";
+import { ArrowRight, BadgeCheck, Clock3, Copy, House, LoaderCircle, PackageCheck, ShieldCheck, Star, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
 import { usernameSchema } from "@/lib/validation";
 
-type StoreView = "home" | "stars" | "premium" | "balance" | "orders";
+type StoreView = "home" | "stars" | "balance" | "orders";
 type User = { _id: string; name: string; username: string; balance: number; role: "user" | "admin"; isGuest?: boolean };
-type Price = { _id: string; productType: "stars" | "premium"; packageValue: number; price: number; isActive: boolean };
+type Price = { _id: string; productType: "stars"; packageValue: number; price: number; isActive: boolean };
 type Order = { _id: string; productType: string; packageValue: number; telegramUsername: string; price: number; status: string; createdAt: string };
 type Payment = { _id: string; amount: number; baseAmount: number; surcharge: number; expiresAt: string; status: string; provider: string; card?: string; createdAt: string };
 type Ledger = { _id: string; type: string; amount: number; description: string; createdAt: string };
@@ -20,7 +20,6 @@ const paymentStatus: Record<string, string> = { pending: "To‘lov kutilmoqda", 
 const routes: { key: StoreView; href: string; label: string; icon: typeof House }[] = [
   { key: "home", href: "/", label: "Do‘kon", icon: House },
   { key: "stars", href: "/stars", label: "Stars", icon: Star },
-  { key: "premium", href: "/premium", label: "Premium", icon: Gem },
   { key: "balance", href: "/balance", label: "Balans", icon: Wallet },
   { key: "orders", href: "/orders", label: "Buyurtmalar", icon: PackageCheck },
 ];
@@ -113,7 +112,6 @@ export function Storefront({ view = "home" }: { view?: StoreView }) {
   }, [payments]);
 
   const stars = useMemo(() => prices.filter(price => price.productType === "stars" && price.isActive).sort((a, b) => a.packageValue - b.packageValue), [prices]);
-  const premium = useMemo(() => [3, 6, 12].map(months => prices.find(price => price.productType === "premium" && price.packageValue === months)), [prices]);
 
   const makePayment = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -199,18 +197,17 @@ export function Storefront({ view = "home" }: { view?: StoreView }) {
     </header>
 
     {view === "home" && <>
-      <section className="shop-hero"><div className="hero-copy"><span className="hero-kicker"><span className="live-dot"/> TELEGRAM UCHUN RAQAMLI DO‘KON</span><h1>Stars va Premium.<br/><span>Oson xarid qiling.</span></h1><p>Kerakli paketni tanlang, username’ingizni yozing — buyurtmangiz tayyor.</p><div className="hero-buttons"><Link href="/stars" className="btn btn-primary">Stars paketlarini ko‘rish <ArrowRight size={16}/></Link><Link href="/premium" className="hero-secondary">Premium tariflari <ArrowRight size={15}/></Link></div></div><div className="hero-art" aria-hidden="true"><div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/><div className="hero-star-main">★</div><div className="hero-star-small">✦</div><div className="hero-chip chip-top">⭐ 100 Stars</div><div className="hero-chip chip-bottom">✦ Premium</div></div></section>
+      <section className="shop-hero"><div className="hero-copy"><span className="hero-kicker"><span className="live-dot"/> TELEGRAM UCHUN RAQAMLI DO‘KON</span><h1>Telegram Stars.<br/><span>Oson xarid qiling.</span></h1><p>Kerakli paketni tanlang, username’ingizni yozing — buyurtmangiz tayyor.</p><div className="hero-buttons"><Link href="/stars" className="btn btn-primary">Stars paketlarini ko‘rish <ArrowRight size={16}/></Link></div></div><div className="hero-art" aria-hidden="true"><div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/><div className="hero-star-main">★</div><div className="hero-star-small">✦</div><div className="hero-chip chip-top">⭐ 100 Stars</div></div></section>
       <div className="trust-row"><span><ShieldCheck size={16}/> Xavfsiz balans</span><span><Clock3 size={16}/> Tezkor buyurtma</span><span><BadgeCheck size={16}/> To‘lov avtomatik tekshiriladi</span></div>
       <section className="shop-section"><div className="section-heading"><div><span className="eyebrow-small">KO‘P TANLANADI</span><h2>Stars paketlari</h2></div><Link className="view-all" href="/stars">Barchasini ko‘rish <ArrowRight size={15}/></Link></div>
         <div className="shop-product-grid">{stars.slice(0, 4).map((product, index) => <button className="shop-product-card" key={product._id} onClick={() => setSelected(product)}><span className="product-icon"><Star size={21} fill="currentColor"/></span>{index === 1 && <span className="product-tag">Mashhur</span>}<b>{product.packageValue.toLocaleString("uz-UZ")}</b><span className="product-units">Telegram Stars</span><span className="product-card-bottom"><strong>{format(product.price)}</strong><span className="circle-arrow"><ArrowRight size={15}/></span></span></button>)}</div>
         {!stars.length && <div className="store-empty">Hozircha paketlar yo‘q.</div>}
       </section>
-      <section className="home-shortcuts"><Link href="/premium" className="shortcut-card premium-shortcut"><span className="shortcut-icon"><Gem size={20}/></span><span><small>TELEGRAM PREMIUM</small><b>3, 6 yoki 12 oylik tarif</b></span><ArrowRight size={17}/></Link><Link href="/balance" className="shortcut-card balance-shortcut"><span className="shortcut-icon"><Wallet size={20}/></span><span><small>HAMYONINGIZ</small><b>Balansni to‘ldirish</b></span><ArrowRight size={17}/></Link></section>
+      <section className="home-shortcuts"><Link href="/stars" className="shortcut-card"><span className="shortcut-icon"><Star size={20}/></span><span><small>TELEGRAM STARS</small><b>Barcha paketlarni ko‘rish</b></span><ArrowRight size={17}/></Link><Link href="/balance" className="shortcut-card balance-shortcut"><span className="shortcut-icon"><Wallet size={20}/></span><span><small>HAMYONINGIZ</small><b>Balansni to‘ldirish</b></span><ArrowRight size={17}/></Link></section>
     </>}
 
     {view === "stars" && <section className="catalog-page"><div className="page-heading"><span className="page-icon stars-icon"><Star size={20} fill="currentColor"/></span><div><span className="eyebrow-small">TELEGRAM STARS</span><h1>Stars paketlari</h1><p>Kerakli miqdorni tanlab, username orqali buyurtma bering.</p></div></div><div className="shop-product-grid full-grid">{stars.map((product, index) => <button className="shop-product-card" key={product._id} onClick={() => setSelected(product)}><span className="product-icon"><Star size={21} fill="currentColor"/></span>{index === 4 && <span className="product-tag">Mashhur</span>}<b>{product.packageValue.toLocaleString("uz-UZ")}</b><span className="product-units">Telegram Stars</span><span className="product-card-bottom"><strong>{format(product.price)}</strong><span className="circle-arrow"><ArrowRight size={15}/></span></span></button>)}</div>{!stars.length && <div className="store-empty">Hozircha Stars paketlari topilmadi.</div>}</section>}
 
-    {view === "premium" && <section className="catalog-page"><div className="page-heading"><span className="page-icon premium-icon"><Gem size={20}/></span><div><span className="eyebrow-small">TELEGRAM PREMIUM</span><h1>Premium tariflari</h1><p>O‘zingizga mos obuna muddatini tanlang.</p></div></div><div className="premium-shop-grid">{premium.map((product, index) => <article className="premium-shop-card" key={index}><span className="premium-card-icon"><Sparkles size={22}/></span><span className="product-units">TELEGRAM PREMIUM</span><h2>{[3, 6, 12][index]} oy</h2>{product?.isActive ? <><strong>{format(product.price)}</strong><button className="btn btn-primary" onClick={() => setSelected(product)}>Tarifni tanlash <ArrowRight size={15}/></button></> : <><strong className="price-wait">Narx tez orada</strong><button className="btn btn-outline" disabled>Hozircha mavjud emas</button></>}</article>)}</div><p className="premium-note"><ShieldCheck size={15}/> Premium narxlari admin tomonidan belgilanadi. Narx qo‘yilgach xarid ochiladi.</p></section>}
 
     {view === "balance" && <section className="account-page"><div className="page-heading"><span className="page-icon balance-page-icon"><Wallet size={20}/></span><div><span className="eyebrow-small">SHAXSIY HAMYON</span><h1>Balans</h1><p>Hisobingizni to‘ldiring va to‘lov holatini shu yerda kuzating.</p></div></div><div className="balance-page-grid"><article className="wallet-card"><span className="eyebrow-small">MAVJUD BALANS</span><strong>{format(user?.balance || 0)}</strong><span className="wallet-caption">Xaridlar uchun foydalanishga tayyor</span><form className="topup-row" onSubmit={makePayment}><input aria-label="To‘ldirish summasi" type="number" min="1000" max="10000000" step="1" value={topup} onChange={event => setTopup(event.target.value)} placeholder="Summa (kamida 1 000 so‘m)"/><button className="btn btn-primary" disabled={busy || paymentProvider !== "hamyon"}>{busy ? "Kuting…" : "To‘lov yaratish"}<ArrowRight size={15}/></button></form>{paymentProvider !== "hamyon" && <p className="setup-notice"><Clock3 size={15}/> Avtomatik to‘lov domen sozlangach yoqiladi.</p>}<p className="wallet-security"><ShieldCheck size={15}/> Pul HamyonAPI tasdiqlagandan keyin balansga qo‘shiladi. Chek yuborilmaydi.</p></article><aside className="wallet-help"><span className="help-icon"><BadgeCheck size={19}/></span><h3>Qanday to‘ldiriladi?</h3><p>Summa kiriting. HamyonAPI sizga noyob to‘lov summasi va karta raqamini beradi. Pul tushishi bilan balans avtomatik yangilanadi.</p><span className="help-time"><Clock3 size={14}/> To‘lov 5 daqiqa amal qiladi</span></aside></div>
         <div className="account-list"><div className="section-heading"><div><span className="eyebrow-small">HAMYON FAOLIYATI</span><h2>To‘lovlar</h2></div></div>{payments.length ? payments.map(payment => <PaymentCard key={payment._id} payment={payment} onCopy={copyText}/>) : <div className="store-empty compact-empty">Hali to‘lov so‘rovi yo‘q.</div>}</div><div className="account-list"><LedgerList rows={ledger}/></div>
