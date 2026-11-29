@@ -15,7 +15,7 @@ export const checkUsernameResponseSchema = z.object({
   valid: z.boolean(),
   username: usernameSchema.optional(),
   nickname: z.string().max(100).nullable().optional(),
-  photo_url: z.string().url().nullable().optional(),
+  photo_url: z.union([z.string().url(), z.literal("")]).nullable().optional(),
   premium_active: z.boolean(),
   verification_token: z.string().min(8).max(4096).nullable().optional(),
   verification_expires_in: z.number().int().nonnegative().max(180).optional(),

@@ -57,7 +57,7 @@ test("PayStars username and product inputs are normalized and bounded", () => {
 
 test("profile and wallet schemas validate fields and strip unexpected upstream data", () => {
   assert.equal(checkUsernameResponseSchema.safeParse({ valid: true, nickname: "Name", premium_active: false, verification_token: "12345678", verification_expires_in: 180, api_key: "should-not-pass" }).success, true);
-  assert.equal(checkUsernameResponseSchema.safeParse({ valid: false, username: "telegram", nickname: null, photo_url: null, premium_active: false, verification_token: null, verification_expires_in: 0, reason: "" }).success, true);
+  assert.equal(checkUsernameResponseSchema.safeParse({ valid: false, username: "telegram", nickname: null, photo_url: "", premium_active: false, verification_token: null, verification_expires_in: 0, reason: "" }).success, true);
   const wallet = walletResponseSchema.parse({ ok: true, usd: { balance: "3.25", micros: 3250000 }, ton: { address: "UQtest", enabled: true }, api_key: "never return" });
   assert.equal(wallet.usd.balance, 3.25);
   assert.equal("api_key" in wallet, false);
