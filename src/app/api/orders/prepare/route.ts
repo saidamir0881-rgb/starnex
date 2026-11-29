@@ -6,7 +6,7 @@ import { rateLimit, sameOrigin } from "@/lib/security";
 import { z } from "zod";
 
 const schema = z.object({
-  productType: z.enum(["stars", "premium"]),
+  productType: z.literal("stars"),
   packageValue: z.number().int().positive(),
   telegramUsername: usernameSchema,
 });

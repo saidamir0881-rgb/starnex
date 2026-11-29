@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
-import { Order, Pricing, PurchaseDraft } from "@/models";
+import { Order, Pricing, PurchaseDraft, Transaction, User } from "@/models";
 import { decryptSecret, encryptSecret } from "@/lib/security/token-vault";
 import { PayStarsError, paystarsSafeMessage } from "@/lib/providers/paystars/client";
 import { payStars } from "@/lib/providers/paystars/service";
@@ -17,7 +17,7 @@ export function publicDraft(draft: any) {
   return {
     id: String(draft._id), productType: draft.productType, packageValue: draft.packageValue,
     telegramUsername: draft.telegramUsername, nickname: draft.nickname, photoUrl: draft.photoUrl,
-    premiumActive: draft.premiumActive, quoteUsd: draft.quoteUsd,
+    premiumActive: draft.premiumActive, quoteUsd: draft.quoteUsd, priceUzs: draft.productType === "stars" ? draft.packageValue * 200 : 0,
     verificationExpiresAt: draft.verificationExpiresAt,
   };
 }
@@ -28,7 +28,7 @@ export function publicOrder(order: any) {
 
 async function validateProduct(input: PrepareInput) {
   if (input.productType === "premium") {
-    if (![3, 6, 12].includes(input.packageValue)) throw new PurchaseFlowError(400, "invalid_product", "Premium muddati 3, 6 yoki 12 oy bo‘lishi kerak.");
+    throw new PurchaseFlowError(422, "invalid_product", "Hozircha faqat Telegram Stars sotiladi.");
   } else {
     if (!Number.isSafeInteger(input.packageValue) || input.packageValue < 50 || input.packageValue > 10_000) throw new PurchaseFlowError(400, "invalid_product", "Stars miqdori 50 dan 10 000 gacha bo‘lishi kerak.");
     await connectDB();
@@ -69,14 +69,34 @@ export async function updateFromProvider(order: any, result: PayStarsOrder) {
   if (result.username && usernameSchema.parse(result.username).toLowerCase() !== String(order.telegramUsername).toLowerCase()) throw new PayStarsError(502, "upstream_error");
   const nextStatus = toLocalStatus(providerStatus(result.status));
   const update: Record<string, unknown> = { status: nextStatus, providerStatus: result.status, providerOrderId: String(result.order_id) };
-  if (result.cost !== undefined) update.price = result.cost;
+  if (result.cost !== undefined) update.providerCostUsd = result.cost;
   const clearToken = ["completed", "failed"].includes(nextStatus);
   const row = await Order.findOneAndUpdate(
     { _id: order._id, userId: order.userId, provider: "paystars", status: { $in: ["pending", "processing"] } },
     { $set: update, $unset: { providerSubmitLeaseUntil: 1, providerNextRetryAt: 1, ...(clearToken ? { verificationTokenEncrypted: 1 } : {}) } },
     { new: true },
   );
-  return row || Order.findById(order._id).lean<any>();
+  const current = row || await Order.findById(order._id).lean<any>();
+  if (result.status === "failed" && current && !current.balanceRefunded) await refundOrderBalance(current);
+  return current;
+}
+
+async function refundOrderBalance(order: any) {
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const claimed = await Order.findOneAndUpdate(
+        { _id: order._id, balanceRefunded: { $ne: true }, status: { $in: ["failed", "pending", "processing"] } },
+        { $set: { balanceRefunded: true, status: "failed" } }, { new: true, session },
+      );
+      if (!claimed) return;
+      await User.updateOne({ _id: claimed.userId }, { $inc: { balance: claimed.price } }, { session });
+      await Transaction.create([{
+        userId: claimed.userId, type: "refund", amount: claimed.price, status: "succeeded",
+        description: "Bajarilmagan Stars buyurtmasi uchun balans qaytarildi", referenceId: `order-refund:${claimed._id}`,
+      }], { session });
+    });
+  } finally { await session.endSession(); }
 }
 
 async function makeReplacement(userId: string, draft: any, code: string) {
@@ -96,6 +116,7 @@ export async function confirmPurchase(userId: string, draftId: string) {
   if (!mongoose.isValidObjectId(draftId)) throw new PurchaseFlowError(404, "draft_not_found", "Tasdiqlash so‘rovi topilmadi.");
   let draft = await PurchaseDraft.findOne({ _id: draftId, userId }).select("+verificationTokenEncrypted");
   if (!draft) throw new PurchaseFlowError(404, "draft_not_found", "Tasdiqlash so‘rovi topilmadi yoki muddati tugagan.");
+  if (draft.productType !== "stars") throw new PurchaseFlowError(422, "invalid_product", "Hozircha faqat Telegram Stars sotiladi.");
   if (draft.state === "superseded") throw new PurchaseFlowError(409, "verification_required", "Username tekshiruvini qayta bajaring.");
 
   const now = new Date();
@@ -116,14 +137,23 @@ export async function confirmPurchase(userId: string, draftId: string) {
       await session.withTransaction(async () => {
         const current = await PurchaseDraft.findOne({ _id: draftId, userId, state: "prepared", expiresAt: { $gt: new Date() } }).select("+verificationTokenEncrypted").session(session);
         if (!current) throw new PurchaseFlowError(409, "already_confirmed", "Bu xarid allaqachon tasdiqlangan.");
+        const priceUzs = current.productType === "stars" ? current.packageValue * 200 : 0;
+        const debitedUser = await User.findOneAndUpdate(
+          { _id: userId, balance: { $gte: priceUzs } }, { $inc: { balance: -priceUzs } }, { new: true, session },
+        );
+        if (!debitedUser) throw new PurchaseFlowError(402, "insufficient_uzs_balance", "Balansingizda mablag‘ yetarli emas. Avval balansni to‘ldiring.");
         const [order] = await Order.create([{
           userId, productType: current.productType, packageValue: current.packageValue,
           starsAmount: current.productType === "stars" ? current.packageValue : undefined,
           premiumDuration: current.productType === "premium" ? current.packageValue : undefined,
-          telegramUsername: current.telegramUsername, price: freshQuote.usd, currency: "USD",
+          telegramUsername: current.telegramUsername, price: priceUzs, providerCostUsd: freshQuote.usd, currency: "UZS",
           status: "pending", provider: "paystars", idempotencyKey: current.idempotencyKey,
           verificationTokenEncrypted: current.verificationTokenEncrypted,
           verificationExpiresAt: current.verificationExpiresAt,
+        }], { session });
+        await Transaction.create([{
+          userId, type: "purchase", amount: priceUzs, status: "succeeded",
+          description: `${current.packageValue} Telegram Stars xaridi`, referenceId: `order:${order._id}`,
         }], { session });
         current.state = "confirmed";
         current.orderId = order._id;
@@ -167,16 +197,18 @@ async function submitConfirmedOrder(order: any, draft?: any) {
     const result = await payStars.buy({
       kind: order.productType, username: order.telegramUsername,
       ...(order.productType === "stars" ? { quantity: order.packageValue } : { months: order.packageValue as 3 | 6 | 12 }),
-      verificationToken: token, maxUsd: order.price, idempotencyKey: order.idempotencyKey,
+      verificationToken: token, maxUsd: order.providerCostUsd, idempotencyKey: order.idempotencyKey,
     });
     return await updateFromProvider(order, result);
   } catch (error) {
     if (error instanceof PayStarsError && error.httpStatus === 409) {
       await Order.updateOne({ _id: order._id, status: { $in: ["pending", "processing"] } }, { $set: { status: "failed", failureReason: error.code }, $unset: { verificationTokenEncrypted: 1, providerSubmitLeaseUntil: 1, providerNextRetryAt: 1 } });
+      await refundOrderBalance({ ...order.toObject(), status: "failed" });
       if (error.code === "price_changed" || error.code === "verification_required") return makeReplacement(String(order.userId), draft || order, error.code);
     }
     if (error instanceof PayStarsError && [400, 401, 402, 422].includes(error.httpStatus)) {
       await Order.updateOne({ _id: order._id, status: { $in: ["pending", "processing"] } }, { $set: { status: "failed", failureReason: error.code }, $unset: { verificationTokenEncrypted: 1, providerSubmitLeaseUntil: 1, providerNextRetryAt: 1 } });
+      await refundOrderBalance({ ...order.toObject(), status: "failed" });
     }
     if (error instanceof PayStarsError && ![400, 401, 402, 409, 422].includes(error.httpStatus)) {
       const delaySeconds = error.httpStatus === 429 ? Math.max(error.retryAfterSeconds || 15, 1) : Math.min(60, 2 ** Math.min(Number(order.providerAttemptCount) || 1, 6));
@@ -184,7 +216,11 @@ async function submitConfirmedOrder(order: any, draft?: any) {
     }
     // A timeout/503 is ambiguous: keep the same order and encrypted payload for a safe retry with its original key.
     if (error instanceof PayStarsError) throw new PurchaseFlowError(error.httpStatus, error.code, error.message);
-    if (error instanceof PurchaseFlowError) throw error;
+    if (error instanceof PurchaseFlowError) {
+      await Order.updateOne({ _id: order._id, status: { $in: ["pending", "processing"] } }, { $set: { status: "failed", failureReason: error.code }, $unset: { verificationTokenEncrypted: 1, providerSubmitLeaseUntil: 1, providerNextRetryAt: 1 } });
+      await refundOrderBalance({ ...order.toObject(), status: "failed" });
+      throw error;
+    }
     console.error(JSON.stringify({ event: "purchase.submit_error", kind: order.productType }));
     throw new PurchaseFlowError(503, "temporarily_unavailable", paystarsSafeMessage(503));
   }

@@ -32,7 +32,7 @@ export async function createPayment(userId: string, baseAmount: number) {
         payment.status = "failed";
         await payment.save();
         const message = error instanceof Error ? error.message : "";
-        if (/ochiq to‘lov|ochiq to'lov|bu summada|mavjud to‘lov|open payment/i.test(message)) continue;
+        if (/HAMYON_AMOUNT_BUSY|ochiq to‘lov|ochiq to'lov|bu summada|mavjud to‘lov|open payment/i.test(message)) continue;
         throw error;
       }
     } catch (error) {

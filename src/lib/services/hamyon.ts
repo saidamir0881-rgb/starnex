@@ -39,7 +39,8 @@ export async function createHamyonPayment(amount: number, orderId: string) {
   }
   const result = data as Record<string, unknown>;
   if (typeof result.payment_id !== "string" || !result.payment_id || Number(result.amount) !== amount || typeof result.card !== "string") {
-    throw new Error(typeof result.error === "string" ? result.error : "Hamyon API javobi noto‘g‘ri");
+    if (typeof result.error === "string" && /ochiq to‘lov|ochiq to'lov|bu summada|mavjud to‘lov|open payment/i.test(result.error)) throw new Error("HAMYON_AMOUNT_BUSY");
+    throw new Error("Hamyon orqali to‘lov yaratilmadi. Sozlamalarni tekshirib qayta urinib ko‘ring.");
   }
   const expireAt = Number(result.expire_at);
   const expiresIn = Number(result.expires_in);
