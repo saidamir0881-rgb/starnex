@@ -18,7 +18,7 @@ export const checkUsernameResponseSchema = z.object({
   photo_url: z.string().url().nullable().optional(),
   premium_active: z.boolean(),
   verification_token: z.string().min(8).max(4096).nullable().optional(),
-  verification_expires_in: z.number().int().positive().max(180).optional(),
+  verification_expires_in: z.number().int().nonnegative().max(180).optional(),
 });
 
 const walletChainSchema = z.object({ address: z.string().max(256), memo: z.string().max(256).optional(), contract: z.string().max(256).optional(), qr_url: z.string().url().optional(), qr: z.string().url().optional(), enabled: z.boolean(), ttl_min: z.number().int().nonnegative().optional() });
