@@ -1,0 +1,2 @@
+import { NextResponse } from "next/server";import { requireUser } from "@/lib/auth";import { connectDB } from "@/lib/db";import { Order } from "@/models";
+export async function GET(_req:Request,{params}:{params:Promise<{id:string}>}){try{const user=await requireUser();const {id}=await params;await connectDB();const order=await Order.findOne({_id:id,userId:user._id}).lean<any>();return order?NextResponse.json({order}):NextResponse.json({error:"Buyurtma topilmadi"},{status:404})}catch{return NextResponse.json({error:"Ruxsat yo‘q"},{status:401})}}

@@ -1,0 +1,3 @@
+import Link from "next/link";
+import { Brand } from "@/components/brand";
+export function SiteFooter() { return <footer className="site-footer"><div className="footer-top"><div><Brand/><p>Raqamli dunyo uchun ishonchli tanlov.</p></div><div className="footer-links"><Link href="/about">Biz haqimizda</Link><Link href="/faq">Ko‘p so‘raladigan savollar</Link><Link href="/support">Yordam markazi</Link><Link href="/terms">Foydalanish shartlari</Link><Link href="/privacy">Maxfiylik</Link></div></div><div className="footer-bottom"><span>© 2025 STARNEX. Barcha huquqlar himoyalangan.</span><span>YOUR STARS. YOUR WORLD.</span></div></footer>; }

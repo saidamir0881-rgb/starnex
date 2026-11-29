@@ -1,0 +1,2 @@
+import { NextResponse } from "next/server";import { requireUser } from "@/lib/auth";import { connectDB } from "@/lib/db";import { Transaction } from "@/models";
+export async function GET(){try{const user=await requireUser();await connectDB();return NextResponse.json({transactions:await Transaction.find({userId:user._id}).sort({createdAt:-1}).limit(100).lean<any>()})}catch{return NextResponse.json({error:"Ruxsat yo‘q"},{status:401})}}

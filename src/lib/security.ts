@@ -1,0 +1,4 @@
+import { NextResponse } from "next/server";
+const buckets=new Map<string,{count:number;expires:number}>();
+export function rateLimit(req:Request,key:string,limit=20,windowMs=60_000){const ip=req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";const now=Date.now();const id=`${key}:${ip}`;const old=buckets.get(id);if(!old||old.expires<now){buckets.set(id,{count:1,expires:now+windowMs});return null}if(old.count>=limit)return NextResponse.json({error:"Juda ko‘p so‘rov yuborildi. Birozdan keyin urinib ko‘ring."},{status:429,headers:{"Retry-After":String(Math.ceil((old.expires-now)/1000))}});old.count++;return null}
+export function sameOrigin(req:Request){const origin=req.headers.get("origin");if(!origin)return true;try{return new URL(origin).host===new URL(process.env.APP_URL||req.url).host}catch{return false}}

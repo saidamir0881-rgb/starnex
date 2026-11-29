@@ -1,0 +1,2 @@
+import {NextResponse} from "next/server";import {requireAdmin} from "@/lib/auth";import {connectDB} from "@/lib/db";import {Order} from "@/models";
+export async function GET(){try{await requireAdmin();await connectDB();return NextResponse.json({orders:await Order.find().sort({createdAt:-1}).limit(200).lean<any>()})}catch{return NextResponse.json({error:"Admin ruxsati talab qilinadi"},{status:403})}}

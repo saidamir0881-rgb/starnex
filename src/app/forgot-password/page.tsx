@@ -1,0 +1,2 @@
+import Link from "next/link";import { Brand } from "@/components/brand";
+export default function Forgot(){return <section className="form-wrap"><Brand/><h1>Parolni tiklash</h1><p>Parolni tiklash uchun hozircha support jamoamizga murojaat qiling.</p><Link href="/support" className="button">Yordam markaziga o‘tish</Link><div className="callout">Email orqali tiklash havolalarini yuborish integratsiyasi keyingi bosqichda ulanadi.</div></section>}

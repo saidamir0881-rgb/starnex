@@ -1,0 +1,4 @@
+import Link from "next/link";
+import { ArrowRight, Sparkles, Star } from "lucide-react";
+import { money } from "@/lib/utils";
+export function ProductCard({ title, amount, price, kind, featured = false }: { title: string; amount: string; price: number; kind: "stars" | "premium"; featured?: boolean }) { const Icon = kind === "stars" ? Star : Sparkles; return <article className={`product-card ${featured ? "featured" : ""}`}><div className={`product-icon ${kind}`}><Icon size={21} fill={kind === "stars" ? "currentColor" : "none"}/></div><div className="product-detail"><div className="product-name">{title}</div><div className="product-amount">{amount}</div></div><div className="product-price">{money(price)}</div><Link className="card-arrow" href={kind === "stars" ? "/stars" : "/premium"} aria-label="Xarid qilish"><ArrowRight size={18}/></Link></article>; }
