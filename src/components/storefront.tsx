@@ -99,7 +99,7 @@ export function Storefront({ view = "home" }: { view?: StoreView }) {
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => { if (user?.role === "admin") void loadAdmin(); }, [user?.role]);
   useEffect(() => {
-    if (!payments.some(payment => payment.provider === "hamyon" && payment.status === "pending")) return;
+    if (!payments.some(payment => payment.provider === "hamyon" && ["pending", "expired"].includes(payment.status) && Date.now() - new Date(payment.createdAt).getTime() < 60 * 60 * 1000)) return;
     const timer = setInterval(async () => {
       try {
         const [paymentResponse, balanceResponse, ledgerResponse] = await Promise.all([fetch("/api/payments"), fetch("/api/user/balance"), fetch("/api/transactions")]);
@@ -108,7 +108,7 @@ export function Storefront({ view = "home" }: { view?: StoreView }) {
         if (balanceResponse.ok && typeof balanceData.balance === "number") setUser(current => current ? { ...current, balance: balanceData.balance } : current);
         if (ledgerResponse.ok) setLedger(ledgerData.transactions || []);
       } catch { /* Keyingi tekshiruvda qayta urinadi. */ }
-    }, 5000);
+    }, 15000);
     return () => clearInterval(timer);
   }, [payments]);
 

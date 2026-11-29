@@ -52,6 +52,16 @@ export async function createHamyonPayment(amount: number, orderId: string) {
   };
 }
 
+export async function getHamyonPaymentStatus(paymentId: string) {
+  const response = await fetch(`${baseUrl}/payment/status?payment_id=${encodeURIComponent(paymentId)}`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
+  const data: unknown = await response.json().catch(() => null);
+  if (!response.ok || !data || typeof data !== "object") throw new Error("Hamyon to‘lov holati olinmadi");
+  return data as Record<string, unknown>;
+}
+
 export function verifyHamyonSignature(input: {
   shopId: string;
   paymentId: string;

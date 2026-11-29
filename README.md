@@ -24,6 +24,7 @@ Do‘kon: `http://localhost:3000`. Admin elektron pochtasi va paroli `.env.local
 - Stars paketlari so‘mda belgilanadi. Premium 3, 6 va 12 oylik tariflari admin narx kiritmaguncha xaridga ochilmaydi.
 - Server `POST /payment/create` so‘rovi bilan noyob summali to‘lov ochadi; API qaytargan karta va summani mijozga ko‘rsatadi. Hamyon to‘lov muddati 5 daqiqa. Chek yuborish bosqichi yo‘q.
 - Hamyon `complete_url`da `paid` yuborganda server `md5(shop_id + payment_id + amount + shop_key)` imzosini tekshiradi, tranzaksiyani idempotent qayta ishlaydi va balansni bir marta oshiradi. `cancel` balansni oshirmaydi. Callback manzillari production domenida ochiq bo‘lishi shart.
+- Callback kechiksa, faol sahifa so‘nggi to‘lov holatini HamyonAPI’dan davriy tekshiradi; faqat mos shop, order, payment ID va summa tasdiqlansa balans yangilanadi.
 - Buyurtma narxi serverdan olinadi. Balans yetarli bo‘lsa, server yechadi va tranzaksiya tarixini yozadi. Admin buyurtmani boshqaradi; tashqi yetkazib berish API ulanmagan.
 - Buyurtma, balans va tranzaksiya tarixi alohida bo‘limlarda. Balansni client tomondan o‘zgartirib bo‘lmaydi.
 
