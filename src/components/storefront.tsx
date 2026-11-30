@@ -71,7 +71,10 @@ export function Storefront({ view = "home" }: { view?: StoreView }) {
         setUser(current => current ? { ...current, balance: paymentsData.balance || 0 } : current);
       }
       const savedUsername = localStorage.getItem("starnex_telegram");
+      const telegramUsername = (window as Window & { Telegram?: { WebApp?: { initDataUnsafe?: { user?: { username?: string } } } } }).Telegram?.WebApp?.initDataUnsafe?.user?.username;
+      // Telegram's client-side initData is used only to prefill the form; the server still verifies the username with PayStars.
       if (savedUsername) setTelegram(savedUsername);
+      else if (telegramUsername) setTelegram(telegramUsername);
     } catch {
       toast.error("Do‘kon serveriga ulanib bo‘lmadi");
     } finally {

@@ -19,7 +19,7 @@ Set `MONGODB_URI`, `AUTH_SECRET` (at least 32 characters), `APP_URL`, `ADMIN_EMA
 
 ## Telegram bot
 
-The bot uses a webhook and currently answers `/start`, `/help`, `/shop` and `/stars` with links to the website. Set `TELEGRAM_BOT_TOKEN` and a random `TELEGRAM_WEBHOOK_SECRET` as server environment variables. Configure the webhook URL as `https://<your-domain>/api/telegram/webhook` and pass the same secret as Telegram's `secret_token`. The webhook checks the `X-Telegram-Bot-Api-Secret-Token` header before processing updates. Never place the bot token in source code or Git; if it was exposed, revoke it through BotFather and use a newly generated token.
+The bot answers `/start`, `/help`, `/shop` and `/stars`. In a private chat, its primary button opens the STARNEX Mini App; the app can prefill the sender's public Telegram username, then checks it with PayStars before showing the profile confirmation. The browser-provided Telegram username is only a convenience and is never treated as verified identity. Set `TELEGRAM_BOT_TOKEN`, a random `TELEGRAM_WEBHOOK_SECRET`, and the public HTTPS `APP_URL` in Vercel. In @BotFather, set the Mini App domain to your Vercel hostname. Configure the webhook as `https://<your-domain>/api/telegram/webhook` with the same secret as Telegram's `secret_token`; the endpoint validates Telegram's `X-Telegram-Bot-Api-Secret-Token` header. Never put the bot token in source code or Git. If a token has been shared in chat, revoke it with @BotFather and use a new token in Vercel before setting the webhook.
 
 Run the migration once against the intended database. It removes local catalog prices, creates Stars and Premium package rows, marks legacy UZS order currency, and creates the purchase draft indexes:
 

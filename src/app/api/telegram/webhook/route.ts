@@ -27,7 +27,7 @@ function appUrl() {
   return url.origin;
 }
 
-async function sendMessage(chatId: string | number, text: string, site: string) {
+async function sendMessage(chatId: string | number, text: string, site: string, privateChat: boolean) {
   const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
   if (!token) throw new Error("Telegram bot is not configured");
   const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
@@ -37,10 +37,9 @@ async function sendMessage(chatId: string | number, text: string, site: string) 
       chat_id: chatId,
       text,
       reply_markup: {
-        inline_keyboard: [[
-          { text: "⭐ Stars do‘konini ochish", url: `${site}/stars` },
-          { text: "💳 Balans", url: `${site}/balance` },
-        ]],
+        inline_keyboard: privateChat
+          ? [[{ text: "⭐ STARNEX ilovasini ochish", web_app: { url: site } }], [{ text: "💳 Balans", url: `${site}/balance` }]]
+          : [[{ text: "⭐ Stars do‘konini ochish", url: site }]],
       },
     }),
     cache: "no-store",
@@ -66,7 +65,7 @@ export async function POST(request: Request) {
   if (!["/start", "/help", "/shop", "/stars"].includes(command)) return NextResponse.json({ ok: true });
 
   try {
-    await sendMessage(message.chat.id, "STARNEX — Telegram Stars do‘koni. Stars paketini tanlang, username’ingizni tekshiring va xaridni tasdiqlang.", appUrl());
+    await sendMessage(message.chat.id, "STARNEX — Stars do‘koni. Ilovani oching, paketni tanlang va xaridni tasdiqlashdan oldin Telegram username’ingizni tekshiring.", appUrl(), message.chat.type === "private");
     return NextResponse.json({ ok: true });
   } catch {
     console.error(JSON.stringify({ event: "telegram_bot.reply_failed" }));
