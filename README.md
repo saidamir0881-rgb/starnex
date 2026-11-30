@@ -17,6 +17,10 @@ Copy-Item .env.example .env.local
 
 Set `MONGODB_URI`, `AUTH_SECRET` (at least 32 characters), `APP_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `PAYSTARS_API_KEY` in `.env.local`. Never paste the PayStars key into source code, browser config, logs, or Git. For Vercel, add the same `PAYSTARS_API_KEY` under Project → Settings → Environment Variables for Production and redeploy.
 
+## Telegram bot
+
+The bot uses a webhook and currently answers `/start`, `/help`, `/shop` and `/stars` with links to the website. Set `TELEGRAM_BOT_TOKEN` and a random `TELEGRAM_WEBHOOK_SECRET` as server environment variables. Configure the webhook URL as `https://<your-domain>/api/telegram/webhook` and pass the same secret as Telegram's `secret_token`. The webhook checks the `X-Telegram-Bot-Api-Secret-Token` header before processing updates. Never place the bot token in source code or Git; if it was exposed, revoke it through BotFather and use a newly generated token.
+
 Run the migration once against the intended database. It removes local catalog prices, creates Stars and Premium package rows, marks legacy UZS order currency, and creates the purchase draft indexes:
 
 ```powershell
