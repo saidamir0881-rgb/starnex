@@ -48,6 +48,10 @@ async function providerPreview(input: PrepareInput) {
 export async function preparePurchase(userId: string, input: PrepareInput) {
   await validateProduct(input);
   await connectDB();
+  const wallet = await payStars.getWallet();
+  if (wallet.usd.balance <= 0) {
+    throw new PurchaseFlowError(503, "shop_balance_empty", "Do‘konning Stars yetkazib berish balansi vaqtincha tugagan. Iltimos, keyinroq qayta urinib ko‘ring.");
+  }
   const { check, quote } = await providerPreview(input);
   const now = new Date();
   const draft = await PurchaseDraft.create({
