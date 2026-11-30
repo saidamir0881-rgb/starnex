@@ -119,6 +119,11 @@ export async function confirmPurchase(userId: string, draftId: string) {
   const now = new Date();
   if (draft.state === "prepared") {
     if (draft.expiresAt <= now) throw new PurchaseFlowError(410, "draft_expired", "Tasdiqlash muddati tugadi. Xaridni qayta boshlang.");
+    const priceUzs = draft.packageValue * 200;
+    const buyer = await User.findById(userId).select("balance").lean<any>();
+    if (!buyer || buyer.balance < priceUzs) {
+      throw new PurchaseFlowError(402, "insufficient_uzs_balance", "Balansingizda mablag‘ yetarli emas. Avval so‘m balansingizni to‘ldiring.");
+    }
     // Refresh an expiring recipient token before accepting the confirmation.
     if (draft.verificationExpiresAt.getTime() <= now.getTime() + 10_000) {
       return makeReplacement(userId, draft, "verification_required");
