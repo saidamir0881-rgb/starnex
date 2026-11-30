@@ -11,7 +11,7 @@ type StoreView = "home" | "stars" | "balance" | "orders";
 type User = { _id: string; name: string; username: string; role: "user" | "admin"; balance: number; isGuest?: boolean };
 type Price = { _id: string; productType: "stars"; packageValue: number; isActive: boolean };
 type ProductSelection = { productType: "stars"; packageValue: number };
-type PurchasePreview = { id: string; productType: "stars"; packageValue: number; telegramUsername: string; nickname: string; photoUrl: string | null; premiumActive: boolean; quoteUsd: number; priceUzs: number; verificationExpiresAt: string };
+type PurchasePreview = { id: string; productType: "stars"; packageValue: number; telegramUsername: string; nickname: string; photoUrl: string | null; premiumActive: boolean; priceUzs: number; verificationExpiresAt: string };
 type Order = { _id: string; productType: string; packageValue: number; telegramUsername: string; price: number; currency?: string; provider?: string; status: string; createdAt: string };
 type Deposit = { _id: string; amount: number; baseAmount: number; surcharge: number; card?: string; expiresAt: string; status: string; createdAt: string };
 

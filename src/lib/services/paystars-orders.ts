@@ -17,7 +17,7 @@ export function publicDraft(draft: any) {
   return {
     id: String(draft._id), productType: draft.productType, packageValue: draft.packageValue,
     telegramUsername: draft.telegramUsername, nickname: draft.nickname, photoUrl: draft.photoUrl,
-    premiumActive: draft.premiumActive, quoteUsd: draft.quoteUsd, priceUzs: draft.productType === "stars" ? draft.packageValue * 200 : 0,
+    premiumActive: draft.premiumActive, priceUzs: draft.productType === "stars" ? draft.packageValue * 200 : 0,
     verificationExpiresAt: draft.verificationExpiresAt,
   };
 }
@@ -39,27 +39,20 @@ async function validateProduct(input: PrepareInput) {
 
 async function providerPreview(input: PrepareInput) {
   const check = await payStars.checkUsername(input.telegramUsername, input.productType);
-  const quote = await payStars.quote(input.productType === "stars"
-    ? { kind: "stars", username: check.username, quantity: input.packageValue }
-    : { kind: "premium", username: check.username, months: input.packageValue as 3 | 6 | 12 });
-  return { check, quote };
+  return { check };
 }
 
 export async function preparePurchase(userId: string, input: PrepareInput) {
   await validateProduct(input);
   await connectDB();
-  const wallet = await payStars.getWallet();
-  if (wallet.usd.balance <= 0) {
-    throw new PurchaseFlowError(503, "shop_balance_empty", "Do‘konning Stars yetkazib berish balansi vaqtincha tugagan. Iltimos, keyinroq qayta urinib ko‘ring.");
-  }
-  const { check, quote } = await providerPreview(input);
+  const { check } = await providerPreview(input);
   const now = new Date();
   const draft = await PurchaseDraft.create({
     userId, productType: input.productType, packageValue: input.packageValue,
     telegramUsername: check.username, nickname: check.nickname, photoUrl: check.photoUrl,
     premiumActive: check.premiumActive, verificationTokenEncrypted: encryptSecret(check.verificationToken),
     verificationExpiresAt: new Date(now.getTime() + check.expiresIn * 1000),
-    quoteUsd: quote.usd, idempotencyKey: randomUUID(), state: "prepared",
+    idempotencyKey: randomUUID(), state: "prepared",
     expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
   });
   console.info(JSON.stringify({ event: "purchase.prepared", kind: input.productType }));
@@ -133,7 +126,11 @@ export async function confirmPurchase(userId: string, draftId: string) {
     const freshQuote = await payStars.quote(draft.productType === "stars"
       ? { kind: "stars", username: draft.telegramUsername, quantity: draft.packageValue }
       : { kind: "premium", username: draft.telegramUsername, months: draft.packageValue as 3 | 6 | 12 });
-    if (freshQuote.usd !== draft.quoteUsd) return makeReplacement(userId, draft, "price_changed");
+    if (draft.quoteUsd != null && freshQuote.usd !== draft.quoteUsd) return makeReplacement(userId, draft, "price_changed");
+    const shopWallet = await payStars.getWallet();
+    if (shopWallet.usd.balance < freshQuote.usd) {
+      throw new PurchaseFlowError(503, "shop_balance_low", "Stars xaridi vaqtincha mavjud emas. Do‘kon yetkazib berish balansini to‘ldirishi kerak.");
+    }
 
     const session = await mongoose.startSession();
     try {
